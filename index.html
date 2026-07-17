@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gim Edukasi: Dilema Sang Ketua (Pancasila)</title>
+    <style>
+        /* Base Reset & Fonts */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #1a1a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            color: #333;
+        }
+
+        /* 16:9 Container Scaling Magic */
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 56.25vw; /* 16:9 Aspect Ratio */
+            max-height: 100vh;
+            max-width: 177.78vh; /* 16:9 Aspect Ratio */
+            background-color: #f8f9fa;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            container-type: size; /* Enables container queries for text scaling */
+            overflow: hidden;
+            border-radius: 12px;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            background-size: cover;
+            background-position: center;
+        }
+        .screen.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        /* UI Layer (HUD) */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 2cqmin;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+            color: white;
+        }
+        .progress-container {
+            width: 30%;
+            background: #555;
+            height: 2cqmin;
+            border-radius: 1cqmin;
+            overflow: hidden;
+        }
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background: #ffd700;
+            transition: width 0.3s;
+        }
+        .score-display {
+            font-size: 3cqmin;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        h1, h2, p { text-align: center; }
+        h1 { font-size: 6cqmin; color: #b22222; margin-bottom: 2cqmin; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        h2 { font-size: 4cqmin; color: #333; margin-bottom: 2cqmin; }
+        p { font-size: 2.5cqmin; line-height: 1.5; margin-bottom: 3cqmin; }
+
+        .btn {
+            background-color: #b22222;
+            color: white;
+            border: none;
+            padding: 2cqmin 4cqmin;
+            font-size: 3cqmin;
+            font-weight: bold;
+            border-radius: 5cqmin;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: transform 0.1s, background-color 0.2s;
+            text-align: center;
+        }
+        .btn:active { transform: scale(0.95); background-color: #8b0000; }
+        .btn-large { padding: 3cqmin 6cqmin; font-size: 4cqmin; }
+        .btn-outline { background-color: white; color: #b22222; border: 0.3cqmin solid #b22222; }
+
+        .match-container {
+            display: flex;
+            justify-content: space-around;
+            width: 90%;
+            height: 60%;
+            margin: auto;
+        }
+        .match-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            width: 45%;
+        }
+        .match-item {
+            background: white;
+            border: 0.3cqmin solid #ccc;
+            border-radius: 1cqmin;
+            padding: 2cqmin;
+            text-align: center;
+            font-size: 2.2cqmin;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 8cqmin;
+        }
+        .match-item.selected { border-color: #007bff; background: #e7f1ff; transform: scale(1.05); }
+        .match-item.matched { background: #d4edda; border-color: #28a745; color: #155724; cursor: default; pointer-events: none; }
+        .match-item.error { animation: shake 0.4s; border-color: #dc3545; background: #f8d7da; }
+        .symbol-item { font-size: 5cqmin; }
+
+        .scenario-box {
+            background: white;
+            border-radius: 2cqmin;
+            padding: 4cqmin;
+            width: 85%;
+            margin: 5cqmin auto;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            gap: 2cqmin;
+            border-top: 1cqmin solid #b22222;
+        }
+        .scenario-text { font-size: 2.8cqmin; text-align: left; }
+        .options-container { display: flex; flex-direction: column; gap: 2cqmin; margin-top: 2cqmin; }
+        .option-btn {
+            background: #f8f9fa;
+            border: 0.2cqmin solid #ccc;
+            padding: 2cqmin;
+            border-radius: 1cqmin;
+            font-size: 2.2cqmin;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.2s;
+            color: #333;
+        }
+        .option-btn:active { background: #e2e6ea; }
+
+        #feedback-modal {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            flex-direction: column;
+        }
+        .feedback-content {
+            background: white;
+            padding: 4cqmin;
+            border-radius: 2cqmin;
+            width: 70%;
+            text-align: center;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .feedback-icon { font-size: 8cqmin; margin-bottom: 2cqmin; }
+        .feedback-title { font-size: 4cqmin; font-weight: bold; margin-bottom: 2cqmin; }
+        .feedback-desc { font-size: 2.5cqmin; margin-bottom: 4cqmin; }
+
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        
+        .bg-pattern { background-image: radial-gradient(#e0e0e0 2px, transparent 2px); background-size: 20px 20px; }
+        .center-flex { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; padding: 4cqmin; }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        
+        <!-- HUD -->
+        <div id="hud">
+            <div class="progress-container"><div id="progress-bar"></div></div>
+            <div class="score-display">Skor: <span id="score-val">0</span></div>
+        </div>
+
+        <!-- Layar Pembuka -->
+        <div id="screen-intro" class="screen active bg-pattern">
+            <div class="center-flex">
+                <div style="font-size: 10cqmin; margin-bottom: 2cqmin;">🇮🇩</div>
+                <h1>Dilema Sang Ketua</h1>
+                <p>Uji pemahamanmu tentang keterkaitan Sila-Sila Pancasila<br>dalam mengambil keputusan sebagai Ketua OSIS!</p>
+                <button class="btn btn-large" onclick="startGame()">Mulai Bermain</button>
+            </div>
+        </div>
+
+        <!-- Instruksi -->
+        <div id="screen-instruction" class="screen bg-pattern">
+            <div class="center-flex" style="background: white; width: 80%; height: 80%; border-radius: 2cqmin; box-shadow: 0 5px 15px rgba(0,0,0,0.2);">
+                <h2>Cara Bermain</h2>
+                <div style="text-align: left; font-size: 2.5cqmin; margin-bottom: 4cqmin; width: 80%;">
+                    <p>🎓 Kamu baru saja terpilih menjadi Ketua OSIS SMA Nusantara.</p>
+                    <p>⚖️ Tugasmu adalah menyelesaikan masalah siswa dengan berlandaskan nilai-nilai Pancasila.</p>
+                    <p>🧩 Selesaikan 3 misi untuk membuktikan bahwa kamu paham rumusan dan keterkaitan antarsila!</p>
+                </div>
+                <button class="btn" onclick="goToScreen('screen-mission1'); updateProgress(10);">Mulai Misi 1</button>
+            </div>
+        </div>
+
+        <!-- Misi 1: Menjodohkan Rumusan Sila -->
+        <div id="screen-mission1" class="screen">
+            <div style="padding: 6cqmin 2cqmin 2cqmin 2cqmin; text-align: center;">
+                <h2>Misi 1: Fondasi Pancasila</h2>
+                <p style="font-size: 2cqmin;">Pancasila adalah satu kesatuan utuh. Pasangkan rumusan teks sila di kiri dengan simbolnya di kanan!<br><b>Cara main:</b> Klik teks, lalu klik simbol yang tepat.</p>
+            </div>
+            <div class="match-container">
+                <div class="match-col" id="m1-texts">
+                    <div class="match-item text-item" data-id="1">Ketuhanan Yang Maha Esa</div>
+                    <div class="match-item text-item" data-id="2">Kemanusiaan yang adil dan beradab</div>
+                    <div class="match-item text-item" data-id="3">Persatuan Indonesia</div>
+                    <div class="match-item text-item" data-id="4">Kerakyatan yang dipimpin oleh hikmat kebijaksanaan...</div>
+                    <div class="match-item text-item" data-id="5">Keadilan sosial bagi seluruh rakyat Indonesia</div>
+                </div>
+                <div class="match-col" id="m1-symbols">
+                    <!-- Shuffled initially via JS -->
+                    <div class="match-item symbol-item" data-id="3">🌳</div>
+                    <div class="match-item symbol-item" data-id="5">🌾</div>
+                    <div class="match-item symbol-item" data-id="1">⭐</div>
+                    <div class="match-item symbol-item" data-id="4">🐃</div>
+                    <div class="match-item symbol-item" data-id="2">⛓️</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Misi 2: Keterkaitan Sila (Paskibra vs Rohis) -->
+        <div id="screen-mission2" class="screen bg-pattern">
+            <div class="scenario-box" style="margin-top: 8cqmin;">
+                <h2>Misi 2: Konflik Jadwal Ekstrakurikuler</h2>
+                <p class="scenario-text">
+                    Ketua Paskibra memaksa butuh lapangan utama tiap sore untuk persiapan lomba nasional. Di sisi lain, Ketua Rohis butuh lapangan pada Jumat sore untuk Tablig Akbar. Mereka berdebat panas. Sebagai Ketua OSIS, keputusan apa yang menunjukkan keterkaitan <b>Sila ke-1, ke-3, dan ke-4</b>?
+                </p>
+                <div class="options-container">
+                    <button class="option-btn" onclick="checkMission2('A')">
+                        A. Membela Paskibra demi nama sekolah, menyuruh Rohis pindah ke kelas sempit.
+                    </button>
+                    <button class="option-btn" onclick="checkMission2('B')">
+                        B. Melarang Paskibra latihan di hari Jumat secara sepihak tanpa diskusi.
+                    </button>
+                    <button class="option-btn" onclick="checkMission2('C')">
+                        C. Memanggil keduanya untuk musyawarah membagi jadwal (Paskibra latihan lebih awal, dilanjut Rohis).
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Misi 3: Keterkaitan Sila (Iuran Perpisahan) -->
+        <div id="screen-mission3" class="screen bg-pattern">
+            <div class="scenario-box" style="margin-top: 8cqmin;">
+                <h2>Misi 3: Iuran Perpisahan</h2>
+                <p class="scenario-text">
+                    Rapat memutuskan iuran perpisahan Rp750.000 via suara terbanyak (voting). Kamu baru tahu ada 10 siswa miskin yang terancam batal ikut karena tak mampu bayar. Tindakan mana yang membuktikan <b>Sila ke-4 (Demokrasi) tidak boleh mengabaikan Sila ke-2 (Kemanusiaan) & Sila ke-5 (Keadilan)</b>?
+                </p>
+                <div class="options-container">
+                    <button class="option-btn" onclick="checkMission3('A')">
+                        A. Tetap jalankan hasil voting. Suara mayoritas adalah hukum tertinggi demokrasi.
+                    </button>
+                    <button class="option-btn" onclick="checkMission3('B')">
+                        B. Mengadakan musyawarah ulang, menawarkan opsi potong dana suvenir mewah untuk subsidi teman yang tidak mampu.
+                    </button>
+                    <button class="option-btn" onclick="checkMission3('C')">
+                        C. Membatalkan acara perpisahan secara otoriter dan sepihak agar adil bagi semua.
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hasil Akhir -->
+        <div id="screen-result" class="screen bg-pattern">
+            <div class="center-flex">
+                <div id="result-icon" style="font-size: 10cqmin; margin-bottom: 2cqmin;">🏆</div>
+                <h1 id="result-title">Selesai!</h1>
+                <h2 style="font-size: 6cqmin; color: #007bff; margin-bottom: 1cqmin;">Skor Akhir: <span id="final-score">0</span>/100</h2>
+                <p id="result-desc" style="width: 70%; text-align: center; margin-bottom: 4cqmin;"></p>
+                <button class="btn" onclick="resetGame()">Main Lagi</button>
+            </div>
+        </div>
+
+        <!-- Custom Modal untuk Umpan Balik (Pengganti Alert) -->
+        <div id="feedback-modal">
+            <div class="feedback-content">
+                <div id="feedback-icon" class="feedback-icon">✅</div>
+                <div id="feedback-title" class="feedback-title">Benar!</div>
+                <div id="feedback-desc" class="feedback-desc">Penjelasan akan muncul di sini.</div>
+                <button class="btn" id="feedback-btn">Lanjut</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Game State
+        let score = 0;
+        let currentScreen = 'screen-intro';
+        
+        // Navigation and UI
+        function goToScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            currentScreen = screenId;
+            
+            // Tampilkan HUD jika bukan di intro atau result
+            if (screenId !== 'screen-intro' && screenId !== 'screen-instruction' && screenId !== 'screen-result') {
+                document.getElementById('hud').style.display = 'flex';
+            } else {
+                document.getElementById('hud').style.display = 'none';
+            }
+        }
+
+        function updateScore(points) {
+            score += points;
+            document.getElementById('score-val').innerText = score;
+        }
+
+        function updateProgress(percentage) {
+            document.getElementById('progress-bar').style.width = percentage + '%';
+        }
+
+        function startGame() {
+            score = 0;
+            updateScore(0);
+            updateProgress(0);
+            resetMission1();
+            goToScreen('screen-instruction');
+        }
+
+        // Custom Modal Logic (Menghindari alert)
+        function showFeedback(isCorrect, title, desc, nextAction) {
+            const modal = document.getElementById('feedback-modal');
+            const icon = document.getElementById('feedback-icon');
+            const titleEl = document.getElementById('feedback-title');
+            const descEl = document.getElementById('feedback-desc');
+            const btn = document.getElementById('feedback-btn');
+
+            icon.innerText = isCorrect ? '✅' : '❌';
+            titleEl.innerText = title;
+            titleEl.style.color = isCorrect ? '#28a745' : '#dc3545';
+            descEl.innerHTML = desc;
+
+            modal.style.display = 'flex';
+
+            btn.onclick = function() {
+                modal.style.display = 'none';
+                if (nextAction) nextAction();
+            };
+        }
+
+        let selectedTextId = null;
+        let selectedTextElement = null;
+        let matchedCount = 0;
+
+        function resetMission1() {
+            matchedCount = 0;
+            selectedTextId = null;
+            selectedTextElement = null;
+            document.querySelectorAll('.match-item').forEach(item => {
+                item.classList.remove('selected', 'matched', 'error');
+            });
+        }
+
+        document.querySelectorAll('.text-item').forEach(item => {
+            item.addEventListener('click', function() {
+                if (this.classList.contains('matched')) return;
+                
+                // Hapus seleksi sebelumnya
+                document.querySelectorAll('.text-item').forEach(el => el.classList.remove('selected'));
+                
+                this.classList.add('selected');
+                selectedTextId = this.getAttribute('data-id');
+                selectedTextElement = this;
+            });
+        });
+
+        document.querySelectorAll('.symbol-item').forEach(item => {
+            item.addEventListener('click', function() {
+                if (this.classList.contains('matched')) return;
+                if (!selectedTextId) {
+                    showFeedback(false, 'Oops!', 'Klik teks sila di sebelah kiri terlebih dahulu!', null);
+                    return;
+                }
+
+                const symbolId = this.getAttribute('data-id');
+                
+                if (symbolId === selectedTextId) {
+                    // Match Correct
+                    this.classList.add('matched');
+                    selectedTextElement.classList.add('matched');
+                    selectedTextElement.classList.remove('selected');
+                    selectedTextId = null;
+                    matchedCount++;
+                    updateScore(6); // 5 x 6 = 30 max score
+                    
+                    if (matchedCount === 5) {
+                        setTimeout(() => {
+                            showFeedback(true, 'Kerja Bagus!', 'Kamu telah memahami rumusan dan simbol Pancasila. Susunannya bersifat hierarkis (saling menjiwai).', () => {
+                                updateProgress(40);
+                                goToScreen('screen-mission2');
+                            });
+                        }, 500);
+                    }
+                } else {
+                    // Match Wrong
+                    this.classList.add('error');
+                    setTimeout(() => this.classList.remove('error'), 400);
+                }
+            });
+        });
+
+        function checkMission2(answer) {
+            if (answer === 'C') {
+                updateScore(35);
+                showFeedback(true, 'Tepat Sekali!', 'Kamu berhasil mengamalkan musyawarah (Sila 4) untuk menjaga persatuan (Sila 3) dengan tetap menghargai kegiatan ibadah (Sila 1). Sila-sila tersebut saling terkait!', () => {
+                    updateProgress(70);
+                    goToScreen('screen-mission3');
+                });
+            } else {
+                showFeedback(false, 'Kurang Tepat!', 'Keputusan otoriter/memihak akan mencederai Sila Kemanusiaan dan Persatuan. Sila-sila Pancasila tidak boleh dibenturkan.', () => {
+                    updateProgress(70);
+                    goToScreen('screen-mission3');
+                });
+            }
+        }
+
+        function checkMission3(answer) {
+            if (answer === 'B') {
+                updateScore(35);
+                showFeedback(true, 'Luar Biasa!', 'Demokrasi (Sila 4) tidak hanya soal suara terbanyak, tapi harus dijiwai rasa Kemanusiaan (Sila 2) agar tercipta Keadilan Sosial (Sila 5). Kesatuan organis Pancasila teraplikasi dengan baik.', () => {
+                    updateProgress(100);
+                    showResult();
+                });
+            } else {
+                showFeedback(false, 'Kurang Tepat!', 'Demokrasi (voting) tanpa dijiwai rasa empati dan keadilan (Sila 2 & 5) akan menjadi tirani mayoritas atau penindasan.', () => {
+                    updateProgress(100);
+                    showResult();
+                });
+            }
+        }
+
+        function showResult() {
+            goToScreen('screen-result');
+            document.getElementById('final-score').innerText = score;
+            
+            const titleEl = document.getElementById('result-title');
+            const descEl = document.getElementById('result-desc');
+            const iconEl = document.getElementById('result-icon');
+
+            if (score === 100) {
+                iconEl.innerText = '🌟🌟🌟';
+                titleEl.innerText = 'Ketua OSIS Teladan!';
+                titleEl.style.color = '#28a745';
+                descEl.innerText = 'Sempurna! Kamu sangat paham bahwa kelima Sila Pancasila merupakan satu kesatuan utuh, tidak bisa dipisah, dan saling menjiwai dalam setiap pengambilan keputusan.';
+            } else if (score >= 65) {
+                iconEl.innerText = '👍';
+                titleEl.innerText = 'Cukup Baik!';
+                titleEl.style.color = '#007bff';
+                descEl.innerText = 'Kamu sudah mulai memahami keterkaitan sila-sila Pancasila. Terus tingkatkan sensitivitasmu terhadap nilai kemanusiaan dan keadilan dalam bermusyawarah ya!';
+            } else {
+                iconEl.innerText = '📚';
+                titleEl.innerText = 'Perlu Belajar Lagi';
+                titleEl.style.color = '#dc3545';
+                descEl.innerText = 'Jangan menyerah! Ingatlah bahwa rumusan Pancasila bersifat hierarkis dan piramidal. Satu sila tidak boleh digunakan untuk menindas sila lainnya.';
+            }
+        }
+
+        function resetGame() {
+            startGame();
+        }
+    </script>
+</body>
+</html>
